@@ -782,6 +782,12 @@ impl App {
                     fork_config.model_reasoning_effort =
                         self.chat_widget.current_reasoning_effort();
                     let selected_profile = self.selected_server_profile(thread_id);
+                    // The source can keep working in this checkout while the fork waits for input.
+                    let goal_continuation = if self.chat_widget.is_user_turn_pending_or_running() {
+                        ForkGoalContinuation::DeferUntilNextTurn
+                    } else {
+                        ForkGoalContinuation::StartIfIdle
+                    };
                     match app_server.fork_thread_at(
                         &self.local_settings,
                         fork_config,
@@ -789,7 +795,7 @@ impl App {
                         thread_id,
                         /*last_turn_id*/ None,
                         /*before_turn_id*/ None,
-                        ForkGoalContinuation::StartIfIdle,
+                        goal_continuation,
                         selected_profile.as_ref(),
                     ).await {
                         Ok(mut forked) => {
