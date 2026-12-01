@@ -82,6 +82,36 @@ async fn slash_new_and_fork_offer_checkout_choices_inside_local_git_repository()
 }
 
 #[tokio::test]
+async fn slash_fork_during_turn_uses_current_checkout() {
+    let (mut chat, mut rx, mut op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
+    let checkout = tempdir().expect("temporary checkout");
+    std::fs::create_dir(checkout.path().join(".git")).expect("git directory");
+    std::fs::write(checkout.path().join(".git/HEAD"), "ref: refs/heads/main\n").expect("git HEAD");
+    chat.config.cwd =
+        AbsolutePathBuf::from_absolute_path(checkout.path()).expect("absolute checkout");
+    chat.set_local_worktree_operations(/*enabled*/ true);
+    assert!(chat.managed_worktree_available());
+    chat.thread_id = Some(ThreadId::new());
+    handle_turn_started(&mut chat, "turn-1");
+    chat.queue_user_message("follow-up for the source thread".into());
+
+    for (command, expected_name) in [("/fork", None), ("/fork named", Some("named"))] {
+        chat.bottom_pane
+            .set_composer_text(command.to_string(), Vec::new(), Vec::new());
+        chat.handle_key_event(KeyEvent::from(KeyCode::Enter));
+
+        assert!(std::iter::from_fn(|| rx.try_recv().ok()).any(|event| {
+            matches!(event, AppEvent::ForkCurrentSession { name } if name.as_deref() == expected_name)
+        }));
+        assert!(!chat.has_active_modal());
+        assert_eq!(chat.bottom_pane.composer_text(), "");
+        assert!(chat.turn_lifecycle.agent_turn_running);
+        assert_eq!(chat.input_queue.queued_user_messages.len(), 1);
+        assert_matches!(op_rx.try_recv(), Err(TryRecvError::Empty));
+    }
+}
+
+#[tokio::test]
 async fn slash_worktree_offers_current_or_new_conversation() {
     let (mut chat, mut rx, _op_rx) = make_chatwidget_manual(/*model_override*/ None).await;
     let checkout = tempdir().expect("temporary checkout");

@@ -149,9 +149,14 @@ impl ChatWidget {
         source: SlashCommandDispatchSource,
     ) -> bool {
         if source == SlashCommandDispatchSource::Live && cmd.requires_dispatch_validation() {
+            if cmd == SlashCommand::Fork {
+                return self.is_user_turn_pending_or_running()
+                    && (!self.turn_lifecycle.agent_turn_running
+                        || self.review.is_review_mode
+                        || self.only_user_shell_commands_running());
+            }
             return self.is_user_turn_pending_or_running()
-                || (cmd == SlashCommand::Review
-                    && self.input_queue.has_queued_follow_up_messages());
+                || self.input_queue.has_queued_follow_up_messages();
         }
 
         (!cmd.available_during_task()

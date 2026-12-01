@@ -29,7 +29,10 @@ impl ChatWidget {
                 .send(AppEvent::ChooseNewSessionCheckout { name });
             return;
         }
-        if !self.managed_worktree_available() {
+        // Creating a managed worktree requires an idle source thread.
+        if (mode == ManagedWorktreeMode::Fork && self.is_user_turn_pending_or_running())
+            || !self.managed_worktree_available()
+        {
             match mode {
                 ManagedWorktreeMode::New => {
                     self.app_event_tx.send(AppEvent::NewSession { name });

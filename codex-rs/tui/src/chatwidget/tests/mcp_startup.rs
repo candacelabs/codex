@@ -271,7 +271,7 @@ async fn review_and_fork_during_mcp_startup_preserve_drafts_when_foreground_work
     for activity in ["turn", "review", "pending", "queued", "images"] {
         for draft in ["/review", "/review changes", "/fork", "/fork named"] {
             let command = draft.split_whitespace().next().unwrap();
-            if activity == "queued" && command == "/fork" {
+            if matches!(activity, "turn" | "queued") && command == "/fork" {
                 continue;
             }
             let (mut chat, mut rx, mut op_rx) =
